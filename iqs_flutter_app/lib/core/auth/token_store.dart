@@ -4,9 +4,19 @@ class TokenStore {
   TokenStore(this._storage);
 
   final FlutterSecureStorage _storage;
-  static const _key = 'auth_token';
+  static const _accessKey = 'access_token';
+  static const _refreshKey = 'refresh_token';
 
-  Future<void> setToken(String token) => _storage.write(key: _key, value: token);
-  Future<String?> getToken() => _storage.read(key: _key);
-  Future<void> clear() => _storage.delete(key: _key);
+  Future<void> setTokens({required String access, required String refresh}) async {
+    await _storage.write(key: _accessKey, value: access);
+    await _storage.write(key: _refreshKey, value: refresh);
+  }
+
+  Future<String?> getAccessToken() => _storage.read(key: _accessKey);
+  Future<String?> getRefreshToken() => _storage.read(key: _refreshKey);
+
+  Future<void> clear() async {
+    await _storage.delete(key: _accessKey);
+    await _storage.delete(key: _refreshKey);
+  }
 }

@@ -1,8 +1,22 @@
 class AppConfig {
-  // Point this to your Django API origin
-  // Example: https://internationalquarterscale.com
+  /// Django REST API base URL
   static const apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:9000', // Android emulator -> host machine
+    //defaultValue: 'http://10.0.2.2:9001/api/v1', // Android emulator -> host
+    defaultValue: 'https://iqsconnect.org/api/v1',
+  );
+
+  /// Flask SSE / Live API base URL
+  static const liveApiBaseUrl = String.fromEnvironment(
+    'LIVE_API_BASE_URL',
+    //defaultValue: 'http://10.0.2.2:9002/api', // Android emulator -> host
+    defaultValue: 'https://api.iqsconnect.org/api',
+  );
+
+  /// Base URL for static files (photos, etc.)
+  static const staticBaseUrl = String.fromEnvironment(
+    'STATIC_BASE_URL',
+    //defaultValue: 'http://10.0.2.2:9001/static',
+    defaultValue: 'https://iqsconnect.org/static',
   );
 }
