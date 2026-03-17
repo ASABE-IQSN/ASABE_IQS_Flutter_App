@@ -8,7 +8,6 @@ import 'features/events/event_results_page.dart';
 import 'features/teams/teams_list_page.dart';
 import 'features/teams/team_detail_page.dart';
 import 'features/teams/team_event_page.dart';
-import 'features/tractors/tractors_list_page.dart';
 import 'features/tractors/tractor_detail_page.dart';
 import 'features/live/live_hub_page.dart';
 import 'features/live/live_pull_page.dart';
@@ -158,23 +157,23 @@ class _AppShell extends StatelessWidget {
         },
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.event),
-            selectedIcon: Icon(Icons.event, color: Colors.green),
+            icon: Icon(Icons.event_outlined),
+            selectedIcon: Icon(Icons.event),
             label: 'Events',
           ),
           NavigationDestination(
-            icon: Icon(Icons.sensors),
-            selectedIcon: Icon(Icons.sensors, color: Colors.green),
+            icon: Icon(Icons.sensors_outlined),
+            selectedIcon: Icon(Icons.sensors),
             label: 'Live',
           ),
           NavigationDestination(
-            icon: Icon(Icons.groups),
-            selectedIcon: Icon(Icons.groups, color: Colors.green),
+            icon: Icon(Icons.groups_outlined),
+            selectedIcon: Icon(Icons.groups),
             label: 'Teams',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person),
-            selectedIcon: Icon(Icons.person, color: Colors.green),
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
             label: 'Account',
           ),
         ],

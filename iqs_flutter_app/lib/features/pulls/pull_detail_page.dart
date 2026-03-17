@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 
 import '../../shared/api/providers.dart';
+import '../../shared/widgets/photo_gallery.dart';
+import '../../core/theme.dart';
 
 class PullDetailPage extends ConsumerWidget {
   const PullDetailPage({super.key, required this.pullId});
@@ -31,11 +33,13 @@ class PullDetailPage extends ConsumerWidget {
         final speeds = _toDoubleList(chartData['speeds']);
         final forces = _toDoubleList(chartData['forces']);
         final hasChart = distances.isNotEmpty;
+        final rawPhotos = (pull['photos'] as List?) ?? [];
+        final photos = rawPhotos.map((p) => p as Map<String, dynamic>).toList();
 
         return Scaffold(
           appBar: AppBar(title: Text('$teamAbbr $hookName')),
           body: ListView(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.only(bottom: 16),
             children: [
               Card(
                 child: Padding(
@@ -46,32 +50,58 @@ class PullDetailPage extends ConsumerWidget {
                       Text(teamName as String,
                           style: Theme.of(context).textTheme.headlineSmall),
                       const SizedBox(height: 4),
-                      Text('Hook: $hookName'),
-                      if (distance != null)
-                        Text('Final Distance: ${(distance as num).toStringAsFixed(2)} ft',
-                            style: Theme.of(context).textTheme.titleLarge),
+                      Text('Hook: $hookName',
+                          style: const TextStyle(color: IqsTheme.muted)),
+                      if (distance != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          '${(distance as num).toStringAsFixed(2)} ft',
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineMedium
+                              ?.copyWith(color: IqsTheme.primary),
+                        ),
+                        Text('Final Distance',
+                            style: const TextStyle(
+                                color: IqsTheme.muted, fontSize: 12)),
+                      ],
                     ],
                   ),
                 ),
               ),
+
+              if (photos.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+                  child: Text(
+                    'PHOTOS',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: IqsTheme.muted,
+                          letterSpacing: 1.2,
+                        ),
+                  ),
+                ),
+                PhotoGallery(photos: photos),
+              ],
+
               if (hasChart) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 _ChartCard(
                   title: 'Distance vs Sample',
                   data: distances,
-                  color: Colors.blue,
+                  color: IqsTheme.primary,
                   yLabel: 'ft',
                 ),
                 _ChartCard(
                   title: 'Speed vs Sample',
                   data: speeds,
-                  color: Colors.green,
+                  color: const Color(0xFF4ADE80),
                   yLabel: 'mph',
                 ),
                 _ChartCard(
                   title: 'Force vs Sample',
                   data: forces,
-                  color: Colors.red,
+                  color: const Color(0xFFF87171),
                   yLabel: 'lbs',
                 ),
               ] else
@@ -109,7 +139,6 @@ class _ChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Downsample for performance if needed
     final displayData = data.length > 500
         ? [for (int i = 0; i < data.length; i += (data.length ~/ 500)) data[i]]
         : data;
@@ -132,7 +161,17 @@ class _ChartCard extends StatelessWidget {
               height: 200,
               child: LineChart(
                 LineChartData(
-                  gridData: const FlGridData(show: true),
+                  gridData: FlGridData(
+                    show: true,
+                    getDrawingHorizontalLine: (_) => FlLine(
+                      color: IqsTheme.border,
+                      strokeWidth: 1,
+                    ),
+                    getDrawingVerticalLine: (_) => FlLine(
+                      color: IqsTheme.border,
+                      strokeWidth: 1,
+                    ),
+                  ),
                   titlesData: FlTitlesData(
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
@@ -140,7 +179,8 @@ class _ChartCard extends StatelessWidget {
                         reservedSize: 42,
                         getTitlesWidget: (v, _) => Text(
                           v.toStringAsFixed(1),
-                          style: const TextStyle(fontSize: 10),
+                          style: const TextStyle(
+                              fontSize: 10, color: IqsTheme.muted),
                         ),
                       ),
                     ),
@@ -159,6 +199,10 @@ class _ChartCard extends StatelessWidget {
                       color: color,
                       barWidth: 2,
                       dotData: const FlDotData(show: false),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        color: color.withAlpha(25),
+                      ),
                     ),
                   ],
                 ),

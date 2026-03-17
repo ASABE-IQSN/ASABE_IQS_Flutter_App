@@ -19,4 +19,12 @@ class AppConfig {
     //defaultValue: 'http://10.0.2.2:9001/static',
     defaultValue: 'https://iqsconnect.org/static',
   );
+
+  /// Resolve a photo URL: if it's already absolute, return as-is;
+  /// otherwise prepend staticBaseUrl.
+  static String resolvePhotoUrl(String? link) {
+    if (link == null || link.isEmpty) return '';
+    if (link.startsWith('http://') || link.startsWith('https://')) return link;
+    return '$staticBaseUrl/${link.replaceAll(RegExp(r'^/+'), '')}';
+  }
 }

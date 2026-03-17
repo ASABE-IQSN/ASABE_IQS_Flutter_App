@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../shared/api/api_client.dart';
 import '../../shared/api/providers.dart';
 import '../../shared/models/models.dart';
+import '../../shared/widgets/photo_gallery.dart';
+import '../../core/config.dart';
 
 final _teamEventProvider =
     FutureProvider.family<Map<String, dynamic>, ({int eventId, int teamId})>(
@@ -38,7 +39,14 @@ class TeamEventPage extends ConsumerWidget {
         final pulls = (data['pulls'] as List?) ?? [];
         final durRuns = (data['durability_runs'] as List?) ?? [];
         final manRuns = (data['maneuverability_runs'] as List?) ?? [];
-        final photos = (data['photos'] as List?) ?? [];
+        final photos = ((data['photos'] as List?) ?? [])
+            .map((p) => p as Map<String, dynamic>)
+            .map((p) => {
+                  'link': AppConfig.resolvePhotoUrl(
+                      p['photo_path'] as String? ?? p['link'] as String?),
+                  'caption': p['caption'] ?? '',
+                })
+            .toList();
 
         final teamName = teamData?['team_name'] ?? 'Team';
         final eventName = eventData?['event_name'] ?? 'Event';
@@ -141,19 +149,14 @@ class TeamEventPage extends ConsumerWidget {
                 ),
 
               // Photos
-              if (photos.isNotEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Photos (${photos.length})',
-                            style: Theme.of(context).textTheme.titleMedium),
-                      ],
-                    ),
-                  ),
+              if (photos.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                  child: Text('Photos',
+                      style: Theme.of(context).textTheme.titleMedium),
                 ),
+                PhotoGallery(photos: photos),
+              ],
             ],
           ),
         );
