@@ -59,9 +59,10 @@ android {
         }
 
         getByName("release") {
-            // If key.properties is missing, this would create an unsigned release.
-            // In practice, keep key.properties present for release builds.
-            signingConfig = signingConfigs.getByName("release")
+            // Without key.properties, sign with the debug key: fine for trying the app
+            // on a phone, but the stores won't take it.
+            signingConfig = signingConfigs.getByName(
+                if (keystorePropertiesFile.exists()) "release" else "debug")
 
             // Optional: shrink & obfuscate. If you hit issues, set these to false.
             isMinifyEnabled = true
