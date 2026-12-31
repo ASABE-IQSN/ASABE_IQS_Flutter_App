@@ -49,6 +49,12 @@ android {
         }
     }
 
+    lint {
+        // Android's lint crashes on the code of webview_flutter_android 4.14.1, which
+        // the video player uses. The app itself has almost no Android code to check.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         getByName("debug") {
             // leave default
