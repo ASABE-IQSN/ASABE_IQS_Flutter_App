@@ -43,10 +43,10 @@ class PullTrace extends ChangeNotifier {
   }
 }
 
-/// The durability clock. The server sends it now and then, and it counts down
-/// here in between.
+/// The durability clock and laps. The clock counts down here from the last time
+/// the server gave.
 class DurabilityClock {
-  DurabilityClock(this.laps, this._remaining, this.running) : _since = DateTime.now();
+  DurabilityClock(this.laps, this._remaining, this.running, [DateTime? since]) : _since = since ?? DateTime.now();
 
   final int? laps;
   final double _remaining;
@@ -54,7 +54,9 @@ class DurabilityClock {
   final DateTime _since;
 
   double get remaining =>
-      running ? max(0, _remaining - DateTime.now().difference(_since).inMilliseconds / 1000) : _remaining;
+      running ? (_remaining - DateTime.now().difference(_since).inMilliseconds / 1000).clamp(0, _remaining) : _remaining;
+
+  DurabilityClock withLaps(int? laps) => DurabilityClock(laps, _remaining, running, _since);
 }
 
 @immutable
@@ -157,6 +159,17 @@ class LiveController extends Notifier<LiveStatus> {
       durabilityClock.value = null;
       wheelSpeed.value = null;
     }
+    if (_websiteClock(runState) case final clock?) {
+      final asOf = clock['as_of'] as num?;
+      durabilityClock.value = DurabilityClock(
+        durabilityClock.value?.laps,
+        _number(clock['remaining_s']),
+        clock['running'] == true,
+        asOf == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch((asOf * 1000).round()).subtract(ref.read(serverClockProvider).ahead),
+      );
+    }
     if (stateOrNull != null) {
       state = LiveStatus(connected: state.connected, runState: runState);
     } else {
@@ -187,13 +200,19 @@ class LiveController extends Notifier<LiveStatus> {
       case 'load_toad' when _isNow('durability', data):
         wheelSpeed.value = _number(data['speed']);
       case 'dur_clock' when _isNow('durability', data):
-        durabilityClock.value = DurabilityClock(
-          (data['lap_count'] as num?)?.floor(),
-          _number(data['time_remaining']),
-          data['clock_running'] == true || data['clock_running'] == 1,
-        );
+        final laps = (data['lap_count'] as num?)?.floor();
+        // Laps are counted on site. The clock there is only used when the website has none.
+        durabilityClock.value = _websiteClock(state.runState) != null
+            ? durabilityClock.value?.withLaps(laps)
+            : DurabilityClock(
+                laps,
+                _number(data['time_remaining']),
+                data['clock_running'] == true || data['clock_running'] == 1,
+              );
     }
   }
+
+  static Json? _websiteClock(Json? runState) => runState?['durability']?['clock'] as Json?;
 
   /// Whether a reading belongs to the run on track. On connecting, the server
   /// sends the last reading of each kind, which can be from an earlier run.

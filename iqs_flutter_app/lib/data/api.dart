@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
 import '../core/config.dart';
 import 'store.dart';
@@ -15,6 +16,30 @@ final httpProvider = Provider<http.Client>((ref) {
   ref.onDispose(client.close);
   return client;
 });
+
+/// How far the server's clock is ahead of the phone's, for counting down to a
+/// time that the server gave.
+class ServerClock {
+  Duration ahead = Duration.zero;
+
+  void read(String? dateHeader) {
+    final date = _httpDate(dateHeader);
+    if (date == null) return;
+    final gap = date.difference(DateTime.now());
+    // The header has whole seconds, so ignore small differences.
+    ahead = gap.abs() > const Duration(milliseconds: 1500) ? gap : Duration.zero;
+  }
+
+  static DateTime? _httpDate(String? text) {
+    try {
+      return text == null ? null : parseHttpDate(text);
+    } on FormatException {
+      return null;
+    }
+  }
+}
+
+final serverClockProvider = Provider<ServerClock>((ref) => ServerClock());
 
 /// The answer to one request, and whether it is the newest there is.
 @immutable
@@ -74,6 +99,7 @@ class PageNotifier extends AsyncNotifier<Page> {
         .get(Uri.parse('${Config.siteUrl}/api/v1/$path'), headers: {'Accept': 'application/json'})
         .timeout(const Duration(seconds: 15));
     if (response.statusCode != 200) throw http.ClientException('HTTP ${response.statusCode}');
+    if (ref.mounted) ref.read(serverClockProvider).read(response.headers['date']);
     final body = utf8.decode(response.bodyBytes);
     // Long charts would hold up scrolling if they were decoded on the main thread.
     final data = body.length > 50000 ? await compute(jsonDecode, body) : jsonDecode(body);

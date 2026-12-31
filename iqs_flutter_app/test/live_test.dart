@@ -85,6 +85,30 @@ void main() {
     expect(live.durabilityClock.value!.remaining, inExclusiveRange(55, 60));
   });
 
+  test('uses the clock from the website when it has one, and laps from the site', () {
+    final now = DateTime.now().millisecondsSinceEpoch / 1000;
+    Json state(int seq, Json clock) => runState(seq, durability: {...section(3), 'clock': clock});
+    live.handle((name: 'run_state', data: state(2, {'running': true, 'remaining_s': 600, 'as_of': now - 60})));
+    live.handle((name: 'dur_clock', data: {'lap_count': 7, 'time_remaining': 1200, 'clock_running': false, 'ts': 200}));
+    expect(live.durabilityClock.value!.remaining, closeTo(540, 2));
+    expect(live.durabilityClock.value!.laps, 7);
+    live.handle((name: 'run_state', data: state(3, {'running': false, 'remaining_s': 530, 'as_of': null})));
+    expect((live.durabilityClock.value!.remaining, live.durabilityClock.value!.laps), (530, 7));
+  });
+
+  test('a phone with a wrong clock shows the right time left', () {
+    final serverNow = DateTime.now().add(const Duration(minutes: 5));
+    app.read(serverClockProvider).ahead = const Duration(minutes: 5);
+    live.handle((
+      name: 'run_state',
+      data: runState(2, durability: {
+        ...section(3),
+        'clock': {'running': true, 'remaining_s': 600, 'as_of': serverNow.millisecondsSinceEpoch / 1000 - 60},
+      })
+    ));
+    expect(live.durabilityClock.value!.remaining, closeTo(540, 2));
+  });
+
   test('comes back after losing the connection', () async {
     await server.feed!.close();
     await pumpEventQueue();

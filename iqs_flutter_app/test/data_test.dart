@@ -77,6 +77,13 @@ void main() {
     expect(timeOfDay(eventTime('2027-05-29T13:30:00Z')), contains('1:30'));
   });
 
+  test("reads how far off the phone's clock is", () {
+    final clock = ServerClock()..read('Fri, 01 Jan 2100 00:00:00 GMT');
+    expect(clock.ahead.inDays, greaterThan(10000));
+    clock.read('nonsense');
+    expect(clock.ahead.inDays, greaterThan(10000));
+  });
+
   test('numbers', () {
     expect([1, 2, 3, 4, 11, 22, 113].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '22nd', '113th']);
     expect(clock(61.2), '1:02');
