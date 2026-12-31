@@ -1,183 +1,110 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import 'about_page.dart';
 import 'core/theme.dart';
-import 'features/home/home_page.dart';
-import 'features/events/event_detail_page.dart';
-import 'features/events/event_results_page.dart';
-import 'features/teams/teams_list_page.dart';
-import 'features/teams/team_detail_page.dart';
-import 'features/teams/team_event_page.dart';
-import 'features/tractors/tractor_detail_page.dart';
-import 'features/live/live_hub_page.dart';
-import 'features/live/live_pull_page.dart';
-import 'features/live/live_durability_page.dart';
-import 'features/pulls/pull_detail_page.dart';
-import 'features/durability/durability_run_page.dart';
-import 'features/auth/login_page.dart';
-import 'features/auth/account_page.dart';
+import 'live/live_page.dart';
+import 'live/schedule_page.dart';
+import 'results/results_page.dart';
+import 'results/run_page.dart';
+import 'teams/team_event_page.dart';
+import 'teams/team_page.dart';
+import 'teams/teams_page.dart';
+import 'tractors/tractor_page.dart';
+import 'tractors/tractors_page.dart';
 
-final _rootNavigatorKey = GlobalKey<NavigatorState>();
-final _shellNavigatorKey = GlobalKey<NavigatorState>();
+final _root = GlobalKey<NavigatorState>();
 
-int _parseId(GoRouterState state, [String key = 'id']) =>
-    int.parse(state.pathParameters[key]!);
+/// Each tab's list, so that tapping the tab again can scroll it to the top.
+final _scrolls = List.generate(4, (_) => ScrollController());
 
-final _router = GoRouter(
-  navigatorKey: _rootNavigatorKey,
-  initialLocation: '/home',
-  routes: [
-    // Bottom nav shell
-    ShellRoute(
-      navigatorKey: _shellNavigatorKey,
-      builder: (context, state, child) => _AppShell(child: child),
+int _id(GoRouterState state, [String name = 'id']) => int.parse(state.pathParameters[name]!);
+
+GoRoute _page(String path, Widget Function(GoRouterState) build) =>
+    GoRoute(path: path, parentNavigatorKey: _root, builder: (_, state) => build(state));
+
+GoRouter buildRouter({String start = '/live'}) => GoRouter(
+      navigatorKey: _root,
+      initialLocation: start,
       routes: [
-        GoRoute(
-          path: '/home',
-          pageBuilder: (context, state) =>
-              const NoTransitionPage(child: HomePage()),
+        // Keeps all four tabs alive, so each one stays where you left it.
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, tabs) => _Tabs(tabs),
+          branches: [
+            for (final (path, page) in [
+              ('/live', LivePage(scroll: _scrolls[0])),
+              ('/results', ResultsPage(scroll: _scrolls[1])),
+              ('/tractors', TractorsPage(scroll: _scrolls[2])),
+              ('/teams', TeamsPage(scroll: _scrolls[3])),
+            ])
+              StatefulShellBranch(routes: [GoRoute(path: path, builder: (_, _) => page)]),
+          ],
         ),
-        GoRoute(
-          path: '/live',
-          pageBuilder: (context, state) =>
-              const NoTransitionPage(child: LiveHubPage()),
-        ),
-        GoRoute(
-          path: '/teams',
-          pageBuilder: (context, state) =>
-              const NoTransitionPage(child: TeamsListPage()),
-        ),
-        GoRoute(
-          path: '/account',
-          pageBuilder: (context, state) =>
-              const NoTransitionPage(child: AccountPage()),
-        ),
+        _page('/runs/:kind/:id', (s) => RunPage(kind: s.pathParameters['kind']!, runId: _id(s))),
+        _page('/tractors/:id', (s) => TractorPage(_id(s))),
+        _page('/teams/:id', (s) => TeamPage(_id(s))),
+        _page('/teams/:id/events/:event', (s) => TeamEventPage(teamId: _id(s), eventId: _id(s, 'event'))),
+        _page('/schedule/:id', (s) => SchedulePage(_id(s))),
+        _page('/about', (_) => const AboutPage()),
       ],
-    ),
+    );
 
-    // Detail routes (outside shell – full-screen push)
-    GoRoute(
-      path: '/events/:id',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => EventDetailPage(eventId: _parseId(state)),
-      routes: [
-        GoRoute(
-          path: 'results',
-          parentNavigatorKey: _rootNavigatorKey,
-          builder: (context, state) =>
-              EventResultsPage(eventId: _parseId(state)),
-        ),
-      ],
-    ),
-    GoRoute(
-      path: '/teams/:id',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => TeamDetailPage(teamId: _parseId(state)),
-    ),
-    GoRoute(
-      path: '/team-events/:eventId/:teamId',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => TeamEventPage(
-        eventId: int.parse(state.pathParameters['eventId']!),
-        teamId: int.parse(state.pathParameters['teamId']!),
-      ),
-    ),
-    GoRoute(
-      path: '/tractors/:id',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) =>
-          TractorDetailPage(tractorId: _parseId(state)),
-    ),
-    GoRoute(
-      path: '/pulls/:id',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => PullDetailPage(pullId: _parseId(state)),
-    ),
-    GoRoute(
-      path: '/durability-runs/:id',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) =>
-          DurabilityRunPage(runId: _parseId(state)),
-    ),
-    GoRoute(
-      path: '/live/pull',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const LivePullPage(),
-    ),
-    GoRoute(
-      path: '/live/durability',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const LiveDurabilityPage(),
-    ),
-    GoRoute(
-      path: '/login',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (context, state) => const LoginPage(),
-    ),
-  ],
-);
-
-class QuarterScaleApp extends StatelessWidget {
-  const QuarterScaleApp({super.key});
+class IqsApp extends StatefulWidget {
+  const IqsApp({super.key, this.router});
+  final GoRouter? router;
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'QuarterScale',
-      theme: IqsTheme.darkTheme,
-      routerConfig: _router,
-    );
-  }
+  State<IqsApp> createState() => _IqsAppState();
 }
 
-class _AppShell extends StatelessWidget {
-  const _AppShell({required this.child});
-  final Widget child;
+class _IqsAppState extends State<IqsApp> {
+  late final _router = widget.router ?? buildRouter();
+  static final _light = iqsTheme(Brightness.light), _dark = iqsTheme(Brightness.dark);
 
-  static int _indexOf(String location) {
-    if (location.startsWith('/live')) return 1;
-    if (location.startsWith('/teams')) return 2;
-    if (location.startsWith('/account')) return 3;
-    return 0;
+  @override
+  Widget build(BuildContext context) => MaterialApp.router(
+        title: 'IQS Connect',
+        debugShowCheckedModeBanner: false,
+        theme: _light,
+        darkTheme: _dark,
+        routerConfig: _router,
+      );
+}
+
+class _Tabs extends StatelessWidget {
+  const _Tabs(this.tabs);
+  final StatefulNavigationShell tabs;
+
+  void _select(int i) {
+    HapticFeedback.selectionClick();
+    if (i != tabs.currentIndex) return tabs.goBranch(i);
+    final scroll = _scrolls[i];
+    if (scroll.hasClients) {
+      scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+    }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final location =
-        GoRouterState.of(context).uri.toString();
-    final idx = _indexOf(location);
-
-    return Scaffold(
-      body: child,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: idx,
-        onDestinationSelected: (i) {
-          const tabs = ['/home', '/live', '/teams', '/account'];
-          context.go(tabs[i]);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.event_outlined),
-            selectedIcon: Icon(Icons.event),
-            label: 'Events',
+  Widget build(BuildContext context) => Scaffold(
+        body: tabs,
+        bottomNavigationBar: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: context.colors.line))),
+          child: NavigationBar(
+            selectedIndex: tabs.currentIndex,
+            onDestinationSelected: _select,
+            destinations: const [
+              NavigationDestination(
+                  icon: Icon(Icons.sensors), label: 'Live'),
+              NavigationDestination(
+                  icon: Icon(Icons.leaderboard_outlined), selectedIcon: Icon(Icons.leaderboard), label: 'Results'),
+              NavigationDestination(
+                  icon: Icon(Icons.agriculture_outlined), selectedIcon: Icon(Icons.agriculture), label: 'Tractors'),
+              NavigationDestination(
+                  icon: Icon(Icons.groups_outlined), selectedIcon: Icon(Icons.groups), label: 'Teams'),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.sensors_outlined),
-            selectedIcon: Icon(Icons.sensors),
-            label: 'Live',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.groups_outlined),
-            selectedIcon: Icon(Icons.groups),
-            label: 'Teams',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Account',
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      );
 }

@@ -3,7 +3,6 @@ import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -37,9 +36,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
 
     // ---- Release signing ----
     signingConfigs {
@@ -53,25 +49,29 @@ android {
         }
     }
 
+    lint {
+        // Android's lint crashes on the code of webview_flutter_android 4.14.1, which
+        // the video player uses. The app itself has almost no Android code to check.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         getByName("debug") {
             // leave default
         }
 
         getByName("release") {
-            // If key.properties is missing, this would create an unsigned release.
-            // In practice, keep key.properties present for release builds.
-            signingConfig = signingConfigs.getByName("release")
-
-            // Optional: shrink & obfuscate. If you hit issues, set these to false.
-            isMinifyEnabled = true
-            isShrinkResources = true
-
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            // Without key.properties, sign with the debug key: fine for trying the app
+            // on a phone, but the stores won't take it.
+            signingConfig = signingConfigs.getByName(
+                if (keystorePropertiesFile.exists()) "release" else "debug")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

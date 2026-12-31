@@ -1,6 +1,7 @@
 # Miscellaneous
 *.class
 *.lock
+!/iqs_flutter_app/pubspec.lock
 *.log
 *.pyc
 *.swp
